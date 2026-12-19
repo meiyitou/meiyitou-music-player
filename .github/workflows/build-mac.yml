@@ -20,7 +20,7 @@ jobs:
   build-mac:
     runs-on: macos-latest
     permissions:
-      contents: read
+      contents: write
     defaults:
       run:
         working-directory: app
@@ -56,6 +56,13 @@ jobs:
             npm run package:mac
           fi
 
+      - name: Prepare clean ASCII release filenames
+        run: |
+          mkdir -p dist/release-assets
+          for f in dist/*-mac-x64.dmg; do [ -f "$f" ] && cp "$f" dist/release-assets/meiyitou-music-mac-x64.dmg; done
+          for f in dist/*-mac-arm64.dmg; do [ -f "$f" ] && cp "$f" dist/release-assets/meiyitou-music-mac-arm64.dmg; done
+          ls -lh dist/release-assets/
+
       - name: Upload macOS installers
         uses: actions/upload-artifact@v4
         with:
@@ -65,3 +72,22 @@ jobs:
             app/dist/*.zip
           retention-days: 30
           if-no-files-found: error
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "没意头音乐播放器 ${{ github.ref_name }} (macOS)"
+          body: |
+            ## 没意头音乐播放器 ${{ github.ref_name }} macOS 安装包
+
+            - **Intel Mac / AMD 黑苹果**：下载 `meiyitou-music-mac-x64.dmg`
+            - **Apple Silicon (M1 / M2 / M3 / M4)**：下载 `meiyitou-music-mac-arm64.dmg`
+
+            > 首次打开若提示「已损坏」或「无法验证开发者」，将应用拖入「应用程序」后在终端执行一次：
+            > ```bash
+            > xattr -cr "/Applications/没意头音乐播放器.app"
+            > ```
+          files: |
+            app/dist/release-assets/meiyitou-music-mac-x64.dmg
+            app/dist/release-assets/meiyitou-music-mac-arm64.dmg
