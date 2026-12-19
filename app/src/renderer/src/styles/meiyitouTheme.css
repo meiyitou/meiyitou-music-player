@@ -1,0 +1,296 @@
+/* ============================================================================
+ * 没意头音乐播放器 — Neo-Editorial Monochrome × Luminous Liquid Glass Theme
+ * Tailored around the signature bold-line monochrome headphone-girl avatar.
+ * ============================================================================ */
+
+/* ---- Enlarged Signature Avatar & Brand Lockup ---- */
+.meiyitou-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.meiyitou-avatar-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 26%;
+  overflow: hidden;
+  background: #fcfcfd;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.42),
+    0 0 0 1.2px rgba(255, 255, 255, 0.42),
+    inset 0 1px 1px rgba(255, 255, 255, 0.85);
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.meiyitou-avatar-badge:hover {
+  transform: scale(1.06) rotate(-2deg);
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.52),
+    0 0 0 1.5px rgba(226, 236, 255, 0.78),
+    0 0 18px rgba(186, 214, 255, 0.28);
+}
+
+.meiyitou-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.meiyitou-brand-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.meiyitou-brand-word {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.32);
+}
+
+.meiyitou-brand-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ffffff 0%, #bae6fd 52%, #c4b5fd 100%);
+  box-shadow: 0 0 10px rgba(186, 230, 253, 0.72);
+}
+
+/* Titlebar brand pill */
+.titlebar-brand-pill {
+  padding: 3px 11px 3px 4px;
+  border-radius: 999px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.04) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.titlebar-brand-pill .meiyitou-brand-word {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+/* ---- Collector's Edition Launch Splash ---- */
+.meiyitou-splash {
+  background: radial-gradient(circle at 50% 40%, #161b28 0%, #0a0c12 56%, #050608 100%);
+}
+
+.meiyitou-splash-aura {
+  width: 620px;
+  height: 620px;
+  background: radial-gradient(
+    circle,
+    rgba(214, 228, 255, 0.18) 0%,
+    rgba(167, 139, 250, 0.1) 38%,
+    rgba(56, 189, 248, 0.06) 56%,
+    transparent 74%
+  );
+}
+
+.meiyitou-splash .launch-ring.r2 {
+  border-color: rgba(214, 228, 255, 0.11);
+}
+
+.meiyitou-disc-assembly {
+  width: 196px;
+  height: 196px;
+}
+
+.meiyitou-disc-rotor {
+  width: 190px;
+  height: 190px;
+  box-shadow:
+    0 30px 76px rgba(0, 0, 0, 0.72),
+    0 0 0 1.2px rgba(255, 255, 255, 0.18),
+    0 0 56px rgba(186, 214, 255, 0.18);
+}
+
+.meiyitou-splash .launch-tonearm-svg {
+  top: -10px;
+  right: -38px;
+  width: 82px;
+  height: 144px;
+}
+
+.meiyitou-launch-wordmark {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-indent: 0.18em;
+  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.45));
+}
+
+.meiyitou-launch-divider {
+  width: 56px;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(226, 236, 255, 0.85), transparent);
+}
+
+.meiyitou-enter-btn {
+  padding: 12px 32px;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: #0b0d12;
+  background: linear-gradient(145deg, #ffffff 0%, #e8eef8 100%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.48),
+    0 0 28px rgba(214, 228, 255, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.meiyitou-enter-btn:hover {
+  color: #050608;
+  background: linear-gradient(145deg, #ffffff 0%, #f1f5fe 100%);
+  border-color: #ffffff;
+  transform: translateY(-2px) scale(1.03);
+  box-shadow:
+    0 22px 48px rgba(0, 0, 0, 0.56),
+    0 0 36px rgba(196, 218, 255, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+/* ---- Refined Floating Titlebar & Chrome ---- */
+.titlebar {
+  background: linear-gradient(180deg, rgba(10, 12, 18, 0.52) 0%, rgba(10, 12, 18, 0.08) 100%);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+
+.tb-icon-btn {
+  border-radius: 10px;
+  transition:
+    background 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.18s ease,
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tb-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  transform: translateY(-1px);
+}
+
+/* ---- Elevated Liquid-Glass Source Hub & Floating Dock ---- */
+.source-hub-pill {
+  background: linear-gradient(155deg, rgba(26, 30, 42, 0.74) 0%, rgba(11, 13, 20, 0.84) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.19);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.48),
+    0 0 30px -8px var(--source-glow, rgba(196, 218, 255, 0.24)),
+    inset 0 1px 0.8px rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.36);
+}
+
+.source-hub-pill:hover {
+  border-color: rgba(255, 255, 255, 0.32);
+  transform: translateY(-2px);
+}
+
+.floating-dock,
+.dock-capsule,
+.player-morph-dock {
+  font-variant-numeric: tabular-nums;
+}
+
+.dock-capsule,
+.player-morph-dock {
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  box-shadow:
+    0 22px 54px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0.8px rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+}
+
+/* ---- Refined Settings Drawer & Brand Version Card ---- */
+.settings-drawer {
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    -24px 0 64px rgba(0, 0, 0, 0.55),
+    inset 1px 0 0 rgba(255, 255, 255, 0.14);
+}
+
+.settings-list-card,
+.settings-group-box {
+  border-radius: 15px;
+  border-color: rgba(255, 255, 255, 0.12);
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.settings-list-card:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.settings-brand-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #fcfcfd;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.36),
+    0 0 0 1.2px rgba(255, 255, 255, 0.35);
+}
+
+.settings-version-pill {
+  font-variant-numeric: tabular-nums;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+/* ---- Editorial Light Mode Parity ---- */
+:root[data-theme='light'] .meiyitou-brand-word {
+  color: #11141c;
+  text-shadow: 0 1px 6px rgba(255, 255, 255, 0.72);
+}
+
+:root[data-theme='light'] .meiyitou-brand-dot {
+  background: linear-gradient(135deg, #181b24 0%, #4f46e5 100%);
+  box-shadow: 0 0 8px rgba(79, 70, 229, 0.38);
+}
+
+:root[data-theme='light'] .titlebar {
+  background: linear-gradient(180deg, rgba(248, 250, 254, 0.72) 0%, rgba(248, 250, 254, 0.08) 100%);
+}
+
+:root[data-theme='light'] .titlebar-brand-pill {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.82) 0%, rgba(244, 247, 254, 0.68) 100%);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow:
+    0 6px 18px rgba(15, 23, 42, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+:root[data-theme='light'] .meiyitou-avatar-badge {
+  box-shadow:
+    0 6px 16px rgba(15, 23, 42, 0.18),
+    0 0 0 1.2px rgba(15, 23, 42, 0.18);
+}
+
+:root[data-theme='light'] .source-hub-pill {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.84) 0%, rgba(243, 246, 253, 0.9) 100%);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #141821;
+  box-shadow:
+    0 16px 38px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}

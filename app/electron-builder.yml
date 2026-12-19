@@ -1,0 +1,83 @@
+appId: com.vinyl.app
+productName: 没意头音乐播放器
+electronVersion: "45.5.0+wvcus"
+electronDownload:
+  mirror: "https://github.com/castlabs/electron-releases/releases/download/"
+directories:
+  buildResources: build
+  output: dist
+afterSign: scripts/vmpSignAfterSign.cjs
+electronLanguages:
+  - zh-CN
+  - en-US
+files:
+  - out/**/*
+  - package.json
+  - "!node_modules/node-windows/**"
+  - "!node_modules/**/{README.md,README,readme.md,CHANGELOG.md,LICENSE,LICENSE.txt,*.map}"
+  - "!node_modules/**/{test,tests,__tests__,example,examples,docs}/**"
+asarUnpack:
+  - out/main/sql-wasm.wasm
+  - node_modules/sql.js/dist/sql-wasm.wasm
+win:
+  icon: build/icon.ico
+  extraResources:
+    - from: build/VinylSmtcBridge.exe
+      to: VinylSmtcBridge.exe
+    - from: build/icon.png
+      to: icon.png
+    - from: build/icon.ico
+      to: icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+mac:
+  icon: build/icon.icns
+  category: public.app-category.music
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  extraResources:
+    - from: build/icon.png
+      to: icon.png
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+    - target: zip
+      arch:
+        - x64
+        - arm64
+  artifactName: "${productName}-${version}-mac-${arch}.${ext}"
+dmg:
+  title: "${productName} ${version}"
+  artifactName: "${productName}-${version}-mac-${arch}.dmg"
+  contents:
+    - x: 140
+      y: 180
+      type: file
+    - x: 400
+      y: 180
+      type: link
+      path: /Applications
+  window:
+    width: 540
+    height: 360
+nsis:
+  artifactName: "${productName}-${version}-${arch}-Setup.${ext}"
+  # 覆盖升级关键：appId / productName / 安装模式必须与旧版完全一致，
+  # 新安装包才会识别到已安装的旧版，直接就地替换，无需用户先卸载。
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  # 升级/卸载都不动用户数据（%APPDATA%\vinyl-player 歌单、登录态等）
+  deleteAppDataOnUninstall: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  runAfterFinish: true
+portable:
+  artifactName: "${productName}-${version}-${arch}-Portable.${ext}"

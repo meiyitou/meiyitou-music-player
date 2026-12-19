@@ -1,0 +1,67 @@
+name: Build macOS (没意头音乐播放器)
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: '目标芯片架构 (all = Intel + Apple Silicon, x64 = 仅 Intel/黑苹果, arm64 = 仅 M 芯片)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - x64
+          - arm64
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-mac:
+    runs-on: macos-14
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Typecheck & Unit Tests
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Build macOS packages (.dmg & .zip)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          ARCH="${{ inputs.arch || 'all' }}"
+          if [ "$ARCH" = "x64" ]; then
+            npm run package:mac:x64
+          elif [ "$ARCH" = "arm64" ]; then
+            npm run package:mac:arm64
+          else
+            npm run package:mac
+          fi
+
+      - name: Upload macOS installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: meiyitou-music-mac-${{ inputs.arch || 'all' }}
+          path: |
+            app/dist/*.dmg
+            app/dist/*.zip
+          retention-days: 30
+          if-no-files-found: error
