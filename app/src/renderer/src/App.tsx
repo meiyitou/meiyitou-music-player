@@ -9,7 +9,6 @@ import { LaunchSplash } from './components/LaunchSplash'
 import { LiquidGlassEngine } from './components/LiquidGlassEngine'
 import { QueueDrawer } from './components/QueueDrawer'
 import { RecordShelf } from './components/RecordShelf'
-import { SourceSwitcherBar } from './components/SourceSwitcherBar'
 import { TitleBar } from './components/TitleBar'
 import { VinylPlayer } from './components/VinylPlayer'
 
@@ -52,11 +51,11 @@ export const App: React.FC = () => {
   const lyrics = useAppStore((s) => s.lyrics)
   const showLyricTranslation = useAppStore((s) => s.settings.showLyricTranslation)
   const lyricOffsetSec = useAppStore((s) => s.lyricOffsetSec)
-  const buttonMaterial = useAppStore((s) => s.settings.buttonMaterial ?? 'matte')
+  const buttonMaterial = useAppStore((s) => s.settings.buttonMaterial ?? 'frosted')
   const buttonMaterialLevel = useAppStore((s) => s.settings.buttonMaterialLevel)
-  const themeMode = useAppStore((s) => s.settings.themeMode ?? 'dark')
+  const themeMode = useAppStore((s) => s.settings.themeMode ?? 'light')
   const glassColorMode = useAppStore((s) => s.settings.glassColorMode ?? 'ambient')
-  const glassTintColor = useAppStore((s) => s.settings.glassTintColor ?? '#4f9cf9')
+  const glassTintColor = useAppStore((s) => s.settings.glassTintColor ?? '#6b8afd')
   const lyricFontWeight = useAppStore((s) => s.settings.lyricFontWeight ?? 600)
 
   const [systemPrefersLight, setSystemPrefersLight] = useState<boolean>(() =>
@@ -559,20 +558,13 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {/* Bottom Center Floating Capsule (auto-hides in Cinema mode when enabled; hidden on Collage) */}
+      {/* Bottom Dual-Island Pearl-Glass Dock (auto-hides in Cinema mode when enabled; hidden on Collage) */}
       {!hibernated && (
         <FloatingDock
           onHoverChange={setDockHovering}
           cinemaHidden={activeView === 'player' && cinemaBarsHidden}
         />
       )}
-
-      {/* Bottom-Left Hi-Fi Smoked-Glass Platform Pill (hidden on Player, Collage & Album/Playlist Detail) */}
-      {!hibernated &&
-        activeView !== 'player' &&
-        activeView !== 'collage' &&
-        activeView !== 'albumDetail' &&
-        activeView !== 'playlistDetail' && <SourceSwitcherBar />}
 
       {/* Drawers & Modals */}
       {!hibernated && (

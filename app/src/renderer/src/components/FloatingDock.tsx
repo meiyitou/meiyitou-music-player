@@ -17,6 +17,7 @@ import {
 import { useAppStore } from '../store/useAppStore'
 import { formatDuration } from '../utils/formatTime'
 import { CoverArt } from './CoverArt'
+import { SOURCE_META } from './SourceSwitcherBar'
 
 interface FloatingDockProps {
   onHoverChange?: (hovering: boolean) => void
@@ -86,6 +87,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
   cinemaHidden = false
 }) => {
   const activeView = useAppStore((s) => s.activeView)
+  const activeSource = useAppStore((s) => s.activeSource)
   const currentTrack = useAppStore((s) => s.currentTrack)
   const isPlaying = useAppStore((s) => s.isPlaying)
   const currentTime = useAppStore((s) => s.currentTime)
@@ -98,6 +100,7 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
   const focusFirstAlbumOnShelf = useAppStore((s) => s.focusFirstAlbumOnShelf)
   const focusPlayingAlbumOnShelf = useAppStore((s) => s.focusPlayingAlbumOnShelf)
   const openPlayerView = useAppStore((s) => s.openPlayerView)
+  const openSourceHub = useAppStore((s) => s.openSourceHub)
   const togglePlayPause = useAppStore((s) => s.togglePlayPause)
   const playNext = useAppStore((s) => s.playNext)
   const playPrev = useAppStore((s) => s.playPrev)
@@ -106,6 +109,8 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
   const toggleLikeTrack = useAppStore((s) => s.toggleLikeTrack)
   const openPlaylistPicker = useAppStore((s) => s.openPlaylistPicker)
   const setShowQueueDrawer = useAppStore((s) => s.setShowQueueDrawer)
+
+  const sourceMeta = SOURCE_META[activeSource]
 
   const isPlayerView = activeView === 'player'
   const isCollageView = activeView === 'collage'
@@ -352,137 +357,162 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
     )
   }
 
-  // ---- Non-Player Views: Bottom Liquid Glass Capsule with Left Return-First + Locate-Playing & Bottom Progress Bar ----
+  // ---- Non-Player Views: Signature Dual-Island Luminous Pearl-Glass Dock ----
   return (
     <aside
-      className="bottom-player-capsule"
-      style={capsuleWidth ? { width: capsuleWidth } : undefined}
-      aria-label="底部播放控制胶囊"
+      className="pearl-dual-dock"
+      aria-label="没意头珠光双岛播控栏"
     >
-      <div ref={innerRef} className="capsule-inner">
-        <div className="capsule-left-nav">
-          <button
-            className="capsule-side-btn capsule-nav-btn"
-            onClick={focusFirstAlbumOnShelf}
-            title="返回第一张专辑"
-            aria-label="返回第一张专辑"
+      {/* Left Pearl Island: Integrated Platform Orb + Now Playing Disc Card */}
+      <div className="pearl-island pearl-island-left">
+        <button
+          type="button"
+          className="pearl-source-trigger"
+          onClick={() => openSourceHub()}
+          title={`当前音源：${sourceMeta.label}（点击切换平台）`}
+          aria-label={`切换平台，当前 ${sourceMeta.label}`}
+        >
+          <span
+            className="pearl-source-orb"
+            style={{ background: sourceMeta.badgeBg, color: sourceMeta.badgeColor }}
           >
-            <ChevronsLeft size={16.5} />
-          </button>
+            {sourceMeta.badgeText}
+          </span>
+          <span className="pearl-source-label">{sourceMeta.label}</span>
+        </button>
 
-          <button
-            className="capsule-side-btn capsule-nav-btn"
-            onClick={focusPlayingAlbumOnShelf}
-            disabled={!currentTrack}
-            title={currentTrack ? '定位到当前播放专辑' : '当前无正在播放的专辑'}
-            aria-label="定位到当前播放专辑"
-            style={{ opacity: currentTrack ? 1 : 0.34 }}
-          >
-            <Crosshair size={15} />
-          </button>
-        </div>
-
-        <div className="capsule-divider" />
+        <div className="pearl-island-divider" aria-hidden="true" />
 
         <div
-          className="capsule-now-playing"
+          className="pearl-now-playing"
           onClick={openPlayerView}
           title={currentTrack ? '点击进入黑胶播放界面' : '尚未选择曲目'}
           style={{ cursor: 'pointer' }}
         >
-          <div className="capsule-cover">
+          <div className="pearl-disc-thumb">
             {currentTrack?.coverUrl ? (
               <CoverArt src={currentTrack.coverUrl} alt={currentTrack.title} thumb />
             ) : (
-              <div className="capsule-cover-empty">
+              <div className="pearl-disc-empty">
                 <Disc3 size={18} className={isPlaying ? 'dock-mini-cover spinning' : ''} />
               </div>
             )}
           </div>
 
-          <div className="capsule-meta">
-            <div className="capsule-title">{currentTrack ? currentTrack.title : '未在播放'}</div>
-            <div className="capsule-artist">
-              {currentTrack ? currentTrack.artist : '从唱片架挑选一张黑胶'}
+          <div className="pearl-track-meta">
+            <div className="pearl-track-title">
+              {currentTrack ? currentTrack.title : '等待选碟'}
+            </div>
+            <div className="pearl-track-artist">
+              {currentTrack
+                ? `${currentTrack.artist}${duration > 0 ? ` · ${formatDuration(displayedTime)}/${formatDuration(duration)}` : ''}`
+                : '从画廊挑选一张专辑'}
             </div>
           </div>
         </div>
+      </div>
 
-        <div className="capsule-transport">
+      {/* Right Pearl Island: Sculptural Transport Controls + Embedded Iridescent Progress Filament */}
+      <div ref={innerRef} className="pearl-island pearl-island-right">
+        <div className="pearl-controls-row">
           <button
-            className="capsule-skip-mini"
+            type="button"
+            className="pearl-ctrl-btn"
+            onClick={focusFirstAlbumOnShelf}
+            title="返回第一张专辑"
+            aria-label="返回第一张专辑"
+          >
+            <ChevronsLeft size={15.5} />
+          </button>
+
+          <button
+            type="button"
+            className="pearl-ctrl-btn"
+            onClick={focusPlayingAlbumOnShelf}
+            disabled={!currentTrack}
+            title={currentTrack ? '定位到当前播放专辑' : '当前无正在播放的专辑'}
+            aria-label="定位到当前播放专辑"
+          >
+            <Crosshair size={14.5} />
+          </button>
+
+          <div className="pearl-island-divider" aria-hidden="true" />
+
+          <button
+            type="button"
+            className="pearl-ctrl-btn"
             onClick={() => void playPrev()}
             disabled={!currentTrack}
             title="上一曲"
-            style={{ opacity: currentTrack ? 1 : 0.35 }}
           >
             <SkipBack size={15} />
           </button>
 
           <button
-            className="capsule-play-mini"
+            type="button"
+            className={`pearl-play-orb ${isPlaying ? 'is-playing' : ''}`}
             onClick={() => void togglePlayPause()}
             disabled={!currentTrack}
             title={isPlaying ? '暂停' : '播放'}
-            style={{ opacity: currentTrack ? 1 : 0.4 }}
           >
             {isPlaying ? (
-              <Pause size={16} fill="currentColor" />
+              <Pause size={15.5} fill="currentColor" />
             ) : (
-              <Play size={16} fill="currentColor" />
+              <Play size={15.5} fill="currentColor" />
             )}
           </button>
 
           <button
-            className="capsule-skip-mini"
+            type="button"
+            className="pearl-ctrl-btn"
             onClick={() => void playNext()}
             disabled={!currentTrack}
             title="下一曲"
-            style={{ opacity: currentTrack ? 1 : 0.35 }}
           >
             <SkipForward size={15} />
           </button>
+
+          <div className="pearl-island-divider" aria-hidden="true" />
+
+          <button
+            type="button"
+            className={`pearl-ctrl-btn ${showQueueDrawer ? 'is-active' : ''}`}
+            onClick={() => setShowQueueDrawer(!showQueueDrawer)}
+            title="播放队列"
+          >
+            <ListMusic size={16.5} />
+          </button>
         </div>
 
-        <div className="capsule-divider" />
-
-        <button
-          className={`capsule-side-btn ${showQueueDrawer ? 'active' : ''}`}
-          onClick={() => setShowQueueDrawer(!showQueueDrawer)}
-          title="播放队列"
+        {/* Embedded Iridescent Pastel Progress Rail */}
+        <div
+          ref={progressBarRef}
+          className={`pearl-progress-bar ${currentTrack && duration > 0 ? 'is-interactive' : ''} ${
+            scrubRatio !== null ? 'is-scrubbing' : ''
+          }`}
+          onPointerDown={handleProgressDown}
+          onPointerMove={handleProgressMove}
+          onPointerUp={handleProgressUp}
+          onPointerCancel={handleProgressUp}
+          title={
+            currentTrack && duration > 0
+              ? `${formatDuration(displayedTime)} / ${formatDuration(duration)}（点击或拖动调节进度）`
+              : '播放进度'
+          }
         >
-          <ListMusic size={18} />
-        </button>
-      </div>
-
-      {/* Illuminated Glowing Progress Bar (matches video: luminous white filament + blooming glowing orb on hover/scrub) */}
-      <div
-        ref={progressBarRef}
-        className={`capsule-progress-bar ${currentTrack && duration > 0 ? 'is-interactive' : ''} ${
-          scrubRatio !== null ? 'is-scrubbing' : ''
-        }`}
-        onPointerDown={handleProgressDown}
-        onPointerMove={handleProgressMove}
-        onPointerUp={handleProgressUp}
-        onPointerCancel={handleProgressUp}
-        title={
-          currentTrack && duration > 0
-            ? `${formatDuration(displayedTime)} / ${formatDuration(duration)}（点击或拖动调节进度）`
-            : '播放进度'
-        }
-      >
-        <div className="capsule-progress-track">
-          <div
-            className="capsule-progress-fill"
-            style={{ width: `${(liveRatio * 100).toFixed(2)}%` }}
-          />
-          {currentTrack && duration > 0 && (
+          <div className="pearl-progress-track">
             <div
-              className="capsule-progress-thumb"
-              style={{ left: `${(liveRatio * 100).toFixed(2)}%` }}
-              aria-hidden="true"
+              className="pearl-progress-fill"
+              style={{ width: `${(liveRatio * 100).toFixed(2)}%` }}
             />
-          )}
+            {currentTrack && duration > 0 && (
+              <div
+                className="pearl-progress-thumb"
+                style={{ left: `${(liveRatio * 100).toFixed(2)}%` }}
+                aria-hidden="true"
+              />
+            )}
+          </div>
         </div>
       </div>
     </aside>

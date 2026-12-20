@@ -1,6 +1,6 @@
 {
   "name": "vinyl-player",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "没意头音乐播放器 — 融合高透液态玻璃与拟物黑胶的沉浸式桌面音乐播放器",
   "main": "./out/main/index.js",
   "author": "没意头",

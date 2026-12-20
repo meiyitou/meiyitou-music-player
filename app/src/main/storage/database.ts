@@ -543,6 +543,24 @@ export class VinylDatabase {
       }
     }
     stmt.free()
+    // One-time migration to Meiyitou Pearl Daylight theme for upgraded users (still lets user switch back to Dark anytime)
+    const migStmt = this.db.prepare('SELECT value_json FROM app_settings WHERE key = ? LIMIT 1')
+    migStmt.bind(['pearl_daylight_migrated_v1'])
+    const alreadyMigrated = migStmt.step()
+    migStmt.free()
+    if (!alreadyMigrated) {
+      parsed = { ...parsed, themeMode: 'light', buttonMaterial: 'frosted', buttonMaterialLevel: 62 }
+      this.db.run(
+        `INSERT INTO app_settings (key, value_json) VALUES ('pearl_daylight_migrated_v1', 'true')
+         ON CONFLICT(key) DO UPDATE SET value_json = 'true'`
+      )
+      this.db.run(
+        `INSERT INTO app_settings (key, value_json) VALUES ('app_settings', ?)
+         ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json`,
+        [JSON.stringify({ ...DEFAULT_APP_SETTINGS, ...parsed })]
+      )
+      this.schedulePersist()
+    }
     return {
       ...DEFAULT_APP_SETTINGS,
       ...parsed,

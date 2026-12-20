@@ -2,24 +2,32 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { ArrowRight, Copy, Minus, Square, X } from 'lucide-react'
 import { useAppStore } from '../store/useAppStore'
 import brandAvatarUrl from '../assets/brand-avatar.png'
+import splashHeroUrl from '../assets/splash-hero.jpg'
 
 interface LaunchSplashProps {
   onEntered: () => void
 }
 
 /**
- * 没意头音乐播放器 Collector's Edition Launch Ceremony:
- * Spinning obsidian LP with enlarged monochrome headphone-girl center label,
- * brushed platinum tonearm, neo-editorial typography, and frosted liquid-glass entry pill.
+ * 没意头音乐播放器 — Animated Sakuga Ink-Sketch × Luminous Pearl-Glass Launch Screen:
+ * Features the user's expressive starburst-eye ink illustration brought to life with
+ * 60fps breathing kinetic motion, subtle 3D pointer parallax, rotating starburst eye glints,
+ * chromatic anime shimmer, drifting ice-blue spark motes, and a frosted pearl entry dock.
  */
 export const LaunchSplash: React.FC<LaunchSplashProps> = ({ onEntered }) => {
   const isMaximized = useAppStore((s) => s.isMaximized)
   const [phase, setPhase] = useState<'intro' | 'ready' | 'exiting'>('intro')
+  const [tilt, setTilt] = useState<{ rx: number; ry: number; tx: number; ty: number }>({
+    rx: 0,
+    ry: 0,
+    tx: 0,
+    ty: 0
+  })
 
   useEffect(() => {
     const t = window.setTimeout(() => {
       setPhase((cur) => (cur === 'intro' ? 'ready' : cur))
-    }, 820)
+    }, 520)
     return () => window.clearTimeout(t)
   }, [])
 
@@ -28,7 +36,7 @@ export const LaunchSplash: React.FC<LaunchSplashProps> = ({ onEntered }) => {
     setPhase('exiting')
     window.setTimeout(() => {
       onEntered()
-    }, 460)
+    }, 420)
   }, [onEntered, phase])
 
   useEffect(() => {
@@ -43,19 +51,43 @@ export const LaunchSplash: React.FC<LaunchSplashProps> = ({ onEntered }) => {
     return () => window.removeEventListener('keydown', onKey)
   }, [handleEnter, phase])
 
+  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    const nx = (e.clientX / window.innerWidth - 0.5) * 2
+    const ny = (e.clientY / window.innerHeight - 0.5) * 2
+    setTilt({
+      rx: -ny * 4.5,
+      ry: nx * 5.5,
+      tx: nx * 10,
+      ty: ny * 7
+    })
+  }, [])
+
+  const handlePointerLeave = useCallback(() => {
+    setTilt({ rx: 0, ry: 0, tx: 0, ty: 0 })
+  }, [])
+
   return (
     <div
-      className={`launch-splash-overlay meiyitou-splash is-${phase}`}
+      className={`launch-splash-overlay pearl-sakuga-splash is-${phase}`}
       role="dialog"
       aria-modal="true"
       aria-label="没意头音乐播放器 启动画面"
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
     >
-      {/* Top draggable handle strip with Minimize / Maximize / Close window controls */}
-      <div className="launch-splash-dragbar">
+      {/* Top draggable window bar */}
+      <div className="launch-splash-dragbar pearl-splash-dragbar">
+        <div className="pearl-splash-top-brand">
+          <span className="pearl-splash-top-avatar">
+            <img src={brandAvatarUrl} alt="没意头" draggable={false} />
+          </span>
+          <span className="pearl-splash-top-name">MEIYITOU AUDIO</span>
+        </div>
+
         <div className="launch-splash-win-ctrls">
           <button
             type="button"
-            className="tb-icon-btn"
+            className="tb-icon-btn pearl-win-btn"
             onClick={() => void window.vinylAPI?.minimizeWindow()}
             title="最小化"
             aria-label="最小化"
@@ -64,7 +96,7 @@ export const LaunchSplash: React.FC<LaunchSplashProps> = ({ onEntered }) => {
           </button>
           <button
             type="button"
-            className="tb-icon-btn"
+            className="tb-icon-btn pearl-win-btn"
             onClick={() => void window.vinylAPI?.maximizeWindow()}
             title={isMaximized ? '向下还原' : '最大化'}
             aria-label={isMaximized ? '向下还原' : '最大化'}
@@ -73,7 +105,7 @@ export const LaunchSplash: React.FC<LaunchSplashProps> = ({ onEntered }) => {
           </button>
           <button
             type="button"
-            className="tb-icon-btn close"
+            className="tb-icon-btn pearl-win-btn close"
             onClick={() => void window.vinylAPI?.closeWindow()}
             title="关闭"
             aria-label="关闭"
@@ -83,135 +115,116 @@ export const LaunchSplash: React.FC<LaunchSplashProps> = ({ onEntered }) => {
         </div>
       </div>
 
-      {/* Cool silver-ice & iridescent pearl ambient halo + radiating LP groove rings */}
-      <div className="launch-splash-aura meiyitou-splash-aura" aria-hidden="true" />
-      <div className="launch-splash-rings" aria-hidden="true">
-        <span className="launch-ring r1" />
-        <span className="launch-ring r2" />
-        <span className="launch-ring r3" />
+      {/* Breathing Pastel Pearl Aurora Mesh Backdrop */}
+      <div className="pearl-splash-mesh" aria-hidden="true">
+        <span className="pearl-blob b1" />
+        <span className="pearl-blob b2" />
+        <span className="pearl-blob b3" />
       </div>
 
-      <div className="launch-splash-stage">
-        {/* Collector's Edition Vinyl Disc + Enlarged Headphone-Girl Center Label + Platinum Tonearm */}
-        <div className="launch-disc-assembly meiyitou-disc-assembly">
-          <div className="launch-disc-rotor meiyitou-disc-rotor">
-            <svg viewBox="0 0 200 200" className="launch-disc-svg" aria-hidden="true">
-              <defs>
-                <radialGradient id="launchObsidian" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#232836" />
-                  <stop offset="44%" stopColor="#12151e" />
-                  <stop offset="78%" stopColor="#191e2a" />
-                  <stop offset="96%" stopColor="#090b10" />
-                  <stop offset="100%" stopColor="#2f3748" />
-                </radialGradient>
-                <linearGradient id="launchSheen" x1="12%" y1="8%" x2="88%" y2="92%">
-                  <stop offset="0%" stopColor="rgba(255,255,255,0)" />
-                  <stop offset="38%" stopColor="rgba(255,255,255,0.04)" />
-                  <stop offset="48%" stopColor="rgba(220,235,255,0.34)" />
-                  <stop offset="54%" stopColor="rgba(255,255,255,0.06)" />
-                  <stop offset="100%" stopColor="rgba(255,255,255,0)" />
-                </linearGradient>
-                <clipPath id="launchCenterAvatarClip">
-                  <circle cx="100" cy="100" r="44" />
-                </clipPath>
-              </defs>
+      {/* Floating Kinetic Ice-Blue Sketch Sparks */}
+      <div className="pearl-spark-field" aria-hidden="true">
+        <span className="pearl-spark s1" />
+        <span className="pearl-spark s2" />
+        <span className="pearl-spark s3" />
+        <span className="pearl-spark s4" />
+        <span className="pearl-spark s5" />
+        <span className="pearl-spark s6" />
+      </div>
 
-              <circle
-                cx="100"
-                cy="100"
-                r="96"
-                fill="url(#launchObsidian)"
-                stroke="rgba(255,255,255,0.22)"
-                strokeWidth="1.1"
-              />
-              {[87, 81, 75, 69, 63, 57, 51].map((r) => (
-                <circle
-                  key={r}
-                  cx="100"
-                  cy="100"
-                  r={r}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.085)"
-                  strokeWidth="0.7"
-                />
-              ))}
-              <circle
-                cx="100"
-                cy="100"
-                r="66"
-                fill="none"
-                stroke="rgba(206,224,255,0.2)"
-                strokeWidth="0.9"
-              />
-              <circle cx="100" cy="100" r="95.5" fill="url(#launchSheen)" />
+      {/* Animated Centerpiece Artwork with Locked Starburst Eye Glints & Subtle Chromatic Pulse */}
+      <div
+        className="pearl-hero-stage"
+        style={{
+          transform: `perspective(1100px) rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(
+            2
+          )}deg) translate3d(${tilt.tx.toFixed(1)}px, ${tilt.ty.toFixed(1)}px, 0)`
+        }}
+      >
+        <div className="pearl-hero-motion">
+          {/* Subtle animated cyan-violet chromatic echo layer */}
+          <img
+            src={splashHeroUrl}
+            alt=""
+            aria-hidden="true"
+            className="pearl-hero-art is-echo-cyan"
+            draggable={false}
+          />
+          <img
+            src={splashHeroUrl}
+            alt=""
+            aria-hidden="true"
+            className="pearl-hero-art is-echo-violet"
+            draggable={false}
+          />
 
-              {/* Crisp Pearl-White Center Record Label featuring the Enlarged Headphone Girl */}
-              <circle cx="100" cy="100" r="46" fill="#fcfcfd" stroke="rgba(255,255,255,0.85)" strokeWidth="1.5" />
-              <image
-                href={brandAvatarUrl}
-                x="56"
-                y="56"
-                width="88"
-                height="88"
-                preserveAspectRatio="xMidYMid slice"
-                clipPath="url(#launchCenterAvatarClip)"
-              />
-              <circle cx="100" cy="100" r="44.5" fill="none" stroke="rgba(16,18,26,0.28)" strokeWidth="1.1" />
-              <circle cx="100" cy="100" r="3.6" fill="#0d0f14" stroke="rgba(255,255,255,0.75)" strokeWidth="1.2" />
-            </svg>
-          </div>
+          {/* Main high-contrast ink illustration */}
+          <img
+            src={splashHeroUrl}
+            alt="没意头音乐播放器"
+            className="pearl-hero-art is-main"
+            draggable={false}
+          />
 
-          {/* Brushed Platinum-Silver Tonearm */}
-          <svg viewBox="0 0 80 140" className="launch-tonearm-svg" aria-hidden="true">
-            <defs>
-              <linearGradient id="launchArmGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#ffffff" />
-                <stop offset="52%" stopColor="#cbd5e1" />
-                <stop offset="100%" stopColor="#7c879c" />
-              </linearGradient>
-            </defs>
-            <circle cx="56" cy="22" r="12" fill="rgba(18,22,30,0.92)" stroke="url(#launchArmGrad)" strokeWidth="1.6" />
-            <circle cx="56" cy="22" r="4.5" fill="url(#launchArmGrad)" />
+          {/* Kinetic light sweep sheen across the sketch */}
+          <div className="pearl-hero-sheen" aria-hidden="true" />
+
+          {/* Animated Starburst Glints Locked to Both Spiked Star Pupils */}
+          <svg
+            viewBox="0 0 100 100"
+            className="pearl-eye-star is-right-eye"
+            aria-hidden="true"
+          >
             <path
-              d="M56 26 L48 92 L26 116"
-              fill="none"
-              stroke="url(#launchArmGrad)"
-              strokeWidth="2.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+              d="M50 4 L57 40 L94 50 L57 60 L50 96 L43 60 L6 50 L43 40 Z"
+              fill="url(#eyeStarGradR)"
             />
-            <rect
-              x="16"
-              y="112"
-              width="14"
-              height="7"
-              rx="2.5"
-              transform="rotate(-42 23 115)"
-              fill="#f1f5f9"
+            <defs>
+              <radialGradient id="eyeStarGradR" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
+                <stop offset="48%" stopColor="#93c5fd" stopOpacity="0.88" />
+                <stop offset="100%" stopColor="#818cf8" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+          </svg>
+
+          <svg
+            viewBox="0 0 100 100"
+            className="pearl-eye-star is-left-eye"
+            aria-hidden="true"
+          >
+            <path
+              d="M50 6 L57 41 L92 50 L57 59 L50 94 L43 59 L8 50 L43 41 Z"
+              fill="url(#eyeStarGradL)"
             />
+            <defs>
+              <radialGradient id="eyeStarGradL" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
+                <stop offset="48%" stopColor="#bae6fd" stopOpacity="0.85" />
+                <stop offset="100%" stopColor="#a78bfa" stopOpacity="0" />
+              </radialGradient>
+            </defs>
           </svg>
         </div>
+      </div>
 
-        {/* Brand Wordmark */}
-        <div className="launch-brand-block">
-          <h1 className="launch-wordmark meiyitou-launch-wordmark">没意头音乐播放器</h1>
-          <div className="launch-divider meiyitou-launch-divider" aria-hidden="true" />
-          <p className="launch-tagline">MEIYITOU AUDIO · LIQUID GLASS &amp; VINYL</p>
+      {/* Bottom Floating Luminous Pearl-Glass Entry Dock */}
+      <div className="pearl-splash-dock">
+        <div className="pearl-splash-dock-brand">
+          <div className="pearl-splash-dock-title">没意头音乐播放器</div>
+          <div className="pearl-splash-dock-sub">PEARL GLASS STUDIO · HI-FI AUDIO</div>
         </div>
 
-        {/* Liquid Glass Entrance Trigger */}
-        <div className="launch-enter-slot">
-          <button
-            type="button"
-            className="launch-enter-btn meiyitou-enter-btn"
-            onClick={handleEnter}
-            disabled={phase !== 'ready'}
-            tabIndex={phase === 'ready' ? 0 : -1}
-          >
-            <span>进入音乐空间</span>
-            <ArrowRight size={15} strokeWidth={2.1} className="launch-enter-arrow" />
-          </button>
-        </div>
+        <button
+          type="button"
+          className="pearl-enter-btn"
+          onClick={handleEnter}
+          disabled={phase !== 'ready'}
+          tabIndex={phase === 'ready' ? 0 : -1}
+        >
+          <span>进入音乐空间</span>
+          <ArrowRight size={15} strokeWidth={2.2} className="launch-enter-arrow" />
+        </button>
       </div>
     </div>
   )
