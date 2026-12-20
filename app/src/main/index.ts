@@ -1,7 +1,9 @@
 import { join } from 'path'
 import * as electron from 'electron'
-import { app, Menu } from 'electron'
+import { app } from 'electron'
+import { installMacMenu } from './macOS'
 import { registerIpcHandlers } from './ipcHandlers'
+import { AppleMusicCompanion } from './providers/appleMusicCompanion'
 import { AppleMusicKitBridge } from './providers/appleMusicKitBridge'
 import {
   mountLocalStreamProtocol,
@@ -37,11 +39,8 @@ if (process.platform === 'win32') {
   app.commandLine.appendSwitch('disable-features', UNUSED_CHROMIUM_FEATURES)
 }
 
-// Keep V8 young-gen nursery compact (zero JIT penalty) and avoid extra spare renderers
-// (Do NOT cap force-gpu-mem-available-mb so D3D11 3D CoverFlow & backdrop-filter tiles never evict mid-frame!)
 app.commandLine.appendSwitch('renderer-process-limit', '3')
 app.commandLine.appendSwitch('js-flags', '--max-semi-space-size=8')
-// Allow hidden Apple MusicKit JS v3 Widevine bridge window to start <audio> playback without transient gesture expiry
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
 const gotLock = app.requestSingleInstanceLock()
@@ -54,79 +53,13 @@ let registry: ProviderRegistry | null = null
 let windowManager: WindowManager | null = null
 let windowsSmtc: WindowsSmtcService | null = null
 let appleBridge: AppleMusicKitBridge | null = null
+let appleCompanion: AppleMusicCompanion | null = null
 
 app.on('second-instance', () => {
   windowManager?.showMainWindow()
 })
 
-function setupMacApplicationMenu(): void {
-  if (process.platform !== 'darwin') return
-  const template: electron.MenuItemConstructorOptions[] = [
-    {
-      label: '没意头音乐播放器',
-      submenu: [
-        { role: 'about', label: '关于 没意头音乐播放器' },
-        { type: 'separator' },
-        { role: 'services', label: '服务' },
-        { type: 'separator' },
-        { role: 'hide', label: '隐藏 没意头音乐播放器' },
-        { role: 'hideOthers', label: '隐藏其他' },
-        { role: 'unhide', label: '全部显示' },
-        { type: 'separator' },
-        {
-          label: '退出 没意头音乐播放器',
-          accelerator: 'Command+Q',
-          click: () => {
-            windowManager?.setQuitting(true)
-            app.quit()
-          }
-        }
-      ]
-    },
-    {
-      label: '编辑',
-      submenu: [
-        { role: 'undo', label: '撤销' },
-        { role: 'redo', label: '重做' },
-        { type: 'separator' },
-        { role: 'cut', label: '剪切' },
-        { role: 'copy', label: '复制' },
-        { role: 'paste', label: '粘贴' },
-        { role: 'selectAll', label: '全选' }
-      ]
-    },
-    {
-      label: '视图',
-      submenu: [
-        { role: 'togglefullscreen', label: '切换全屏' },
-        { type: 'separator' },
-        { role: 'reload', label: '重新加载' }
-      ]
-    },
-    {
-      label: '窗口',
-      submenu: [
-        { role: 'minimize', label: '最小化' },
-        { role: 'close', label: '关闭窗口' },
-        { type: 'separator' },
-        { role: 'front', label: '前置全部窗口' }
-      ]
-    }
-  ]
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
-}
-
-app.on('activate', () => {
-  if (!windowManager) return
-  if (windowManager.getMainWindow()) {
-    windowManager.showMainWindow()
-  } else if (db) {
-    windowManager.createMainWindow(db.getSettings())
-  }
-})
-
 app.whenReady().then(async () => {
-  setupMacApplicationMenu()
   // Initialize CastLabs Widevine CDM component (cached after first launch; bounded wait so offline startup never stalls)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const comps = (electron as any).components
@@ -143,8 +76,9 @@ app.whenReady().then(async () => {
 
   const vault = new CredentialVault(join(userData, 'credentials.vault.json'))
   const cache = new DiskCache(join(userData, 'cache'))
-  windowManager = new WindowManager()
+  windowManager = new WindowManager(db)
   if (process.platform === 'darwin') {
+    installMacMenu(windowManager)
     app.dock?.setIcon(windowManager.getAppIcon())
   }
 
@@ -156,18 +90,29 @@ app.whenReady().then(async () => {
     windowManager.attachSmtc(windowsSmtc)
   }
 
-  registry = new ProviderRegistry({
-    db,
-    vault,
-    cache,
-    getMainWindow: () => windowManager?.getMainWindow() ?? null,
-    emitScanProgress: (ev) => windowManager?.emitScanProgress(ev),
-    emitLibraryChanged: (src) => windowManager?.emitLibraryChanged(src)
+  appleCompanion = new AppleMusicCompanion()
+  appleCompanion.setStateSink((payload) => {
+    const mainWin = windowManager?.getMainWindow()
+    if (mainWin && !mainWin.isDestroyed()) {
+      mainWin.webContents.send('applePlayback:state', payload)
+    }
   })
+
+  registry = new ProviderRegistry(
+    {
+      db,
+      vault,
+      cache,
+      getMainWindow: () => windowManager?.getMainWindow() ?? null,
+      emitScanProgress: (ev) => windowManager?.emitScanProgress(ev),
+      emitLibraryChanged: (src) => windowManager?.emitLibraryChanged(src)
+    },
+    appleCompanion
+  )
 
   mountLocalStreamProtocol(db, cache)
   appleBridge = new AppleMusicKitBridge()
-  registerIpcHandlers({ db, cache, registry, windowManager, appleBridge })
+  registerIpcHandlers({ db, cache, registry, windowManager, appleBridge, appleCompanion })
 
   const settings = db.getSettings()
   windowManager.createMainWindow(settings)
@@ -176,10 +121,14 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', () => {
   windowManager?.setQuitting(true)
+  appleCompanion?.dispose()
   appleBridge?.dispose()
   windowsSmtc?.dispose()
   registry?.dispose()
   windowManager?.dispose()
+})
+
+app.on('will-quit', () => {
   db?.close()
 })
 

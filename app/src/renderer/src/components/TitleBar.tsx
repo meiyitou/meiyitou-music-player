@@ -155,31 +155,40 @@ export const TitleBar: React.FC = () => {
             <Settings size={15} />
           </button>
 
-          <div
-            style={{ width: 1, height: 14, background: 'rgba(255,255,255,0.16)', margin: '0 4px' }}
-          />
+          {!window.vinylAPI?.isMac && (
+            <>
+              <div
+                style={{
+                  width: 1,
+                  height: 14,
+                  background: 'rgba(255,255,255,0.16)',
+                  margin: '0 4px'
+                }}
+              />
 
-          <button
-            className="tb-icon-btn"
-            onClick={() => void window.vinylAPI?.minimizeWindow()}
-            title="最小化"
-          >
-            <Minus size={15} />
-          </button>
-          <button
-            className="tb-icon-btn"
-            onClick={() => void window.vinylAPI?.maximizeWindow()}
-            title={isMaximized ? '还原' : '最大化'}
-          >
-            {isMaximized ? <Copy size={13} /> : <Square size={13} />}
-          </button>
-          <button
-            className="tb-icon-btn close"
-            onClick={() => void window.vinylAPI?.closeWindow()}
-            title="关闭"
-          >
-            <X size={15} />
-          </button>
+              <button
+                className="tb-icon-btn"
+                onClick={() => void window.vinylAPI?.minimizeWindow()}
+                title="最小化"
+              >
+                <Minus size={15} />
+              </button>
+              <button
+                className="tb-icon-btn"
+                onClick={() => void window.vinylAPI?.maximizeWindow()}
+                title={isMaximized ? '还原' : '最大化'}
+              >
+                {isMaximized ? <Copy size={13} /> : <Square size={13} />}
+              </button>
+              <button
+                className="tb-icon-btn close"
+                onClick={() => void window.vinylAPI?.closeWindow()}
+                title="关闭"
+              >
+                <X size={15} />
+              </button>
+            </>
+          )}
         </div>
       </header>
     </>

@@ -24,6 +24,8 @@ win:
   extraResources:
     - from: build/VinylSmtcBridge.exe
       to: VinylSmtcBridge.exe
+    - from: build/apple-music-companion
+      to: apple-music-companion
     - from: build/icon.png
       to: icon.png
     - from: build/icon.ico
@@ -38,8 +40,12 @@ win:
 mac:
   icon: build/icon.icns
   category: public.app-category.music
+  minimumSystemVersion: "13.0"
   hardenedRuntime: false
   gatekeeperAssess: false
+  extendInfo:
+    CFBundleDevelopmentRegion: zh_CN
+    NSMusicFolderUsageDescription: 没意头音乐播放器 需要读取你选择的音乐文件、专辑封面和歌词。
   extraResources:
     - from: build/icon.png
       to: icon.png

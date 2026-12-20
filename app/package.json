@@ -1,6 +1,6 @@
 {
   "name": "vinyl-player",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "没意头音乐播放器 — 融合高透液态玻璃与拟物黑胶的沉浸式桌面音乐播放器",
   "main": "./out/main/index.js",
   "author": "没意头",
@@ -19,6 +19,8 @@
   },
   "dependencies": {
     "@neteasecloudmusicapienhanced/api": "^4.41.1",
+    "bodian-music-api": "0.1.2",
+    "kugoumusicapi": "https://github.com/MakcRe/KuGouMusicApi/archive/refs/tags/v1.6.0.tar.gz",
     "lucide-react": "^1.85.0",
     "music-metadata": "^13.0.3",
     "qrc-decoder": "^1.0.2",

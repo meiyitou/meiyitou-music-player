@@ -12,6 +12,8 @@ import {
   Tray,
   type NativeImage
 } from 'electron'
+import { islandBounds, menuBarDisc } from './macOS'
+import type { VinylDatabase } from './storage/database'
 import {
   DEFAULT_APP_SETTINGS,
   DEFAULT_DESKTOP_LYRICS,
@@ -215,7 +217,7 @@ export class WindowManager {
     settings: DEFAULT_DESKTOP_LYRICS
   }
 
-  constructor() {
+  constructor(private readonly preferences: Pick<VinylDatabase, 'getSettings' | 'saveSettings'>) {
     this.icon = createVinylIconImage()
   }
 
@@ -249,17 +251,21 @@ export class WindowManager {
   }
 
   createMainWindow(settings: AppSettings): BrowserWindow {
+    this.lastSettings = settings
+    this.lyricsLocked = settings.desktopLyrics?.locked ?? false
     this.minimizeToTray = settings.minimizeToTray
     this.miniWidgetSize = Math.max(140, Math.min(360, settings.miniWidgetSize || 220))
-    const themeMode = settings.themeMode ?? 'dark'
+    const themeMode = settings.themeMode ?? 'light'
     nativeTheme.themeSource = themeMode
-    const initialBg = nativeTheme.shouldUseDarkColors ? '#14181f' : '#f3f4f7'
+    const initialBg = nativeTheme.shouldUseDarkColors ? '#14181f' : '#f4f7fc'
     const win = new BrowserWindow({
       width: 1280,
       height: 800,
       minWidth: 960,
       minHeight: 620,
-      frame: false,
+      ...(process.platform === 'darwin'
+        ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 16, y: 15 } }
+        : { frame: false }),
       title: '没意头音乐播放器',
       icon: this.icon,
       backgroundColor: initialBg,
@@ -276,6 +282,7 @@ export class WindowManager {
 
     win.once('ready-to-show', () => {
       win.show()
+      if (process.platform === 'darwin' && settings.dynamicIslandEnabled) this.setDynamicIslandOpen(true)
     })
 
     win.on('maximize', () => {
@@ -306,19 +313,13 @@ export class WindowManager {
     win.on('close', (event) => {
       if (!this.isQuitting && this.minimizeToTray) {
         event.preventDefault()
-        if (process.platform === 'darwin' && win.isFullScreen()) {
-          win.once('leave-full-screen', () => {
-            if (!win.isDestroyed()) win.hide()
-          })
-          win.setFullScreen(false)
-        } else {
-          win.hide()
-        }
+        win.hide()
       }
     })
 
     win.on('closed', () => {
       this.mainWindow = null
+      if (process.platform === 'darwin' && !this.isQuitting) app.quit()
     })
 
     const devUrl = this.getRendererUrl()
@@ -409,7 +410,9 @@ export class WindowManager {
   }
 
   toggleDynamicIsland(): boolean {
-    return this.setDynamicIslandOpen(!this.isDynamicIslandOpen())
+    const open = this.setDynamicIslandOpen(!this.isDynamicIslandOpen())
+    this.preferences.saveSettings({ dynamicIslandEnabled: open })
+    return open
   }
 
   setDynamicIslandOpen(open: boolean): boolean {
@@ -430,7 +433,7 @@ export class WindowManager {
       return true
     }
 
-    const bounds = screen.getPrimaryDisplay().bounds
+    const bounds = islandBounds(screen.getPrimaryDisplay())
     const winW = 560
     const winH = 200
     const initX = this.lastIslandPos
@@ -548,7 +551,7 @@ export class WindowManager {
       }
       const pt = screen.getCursorScreenPoint()
       const display = screen.getDisplayNearestPoint(pt)
-      const topEdge = Math.round(display.bounds.y) | 0
+      const topEdge = Math.round(islandBounds(display).y) | 0
       const FLOAT_PAD = 22
 
       const nx = Math.round(pt.x + this.islandDragOffset.x) | 0
@@ -607,7 +610,7 @@ export class WindowManager {
       this.mainWindow && !this.mainWindow.isDestroyed()
         ? screen.getDisplayMatching(this.mainWindow.getBounds())
         : screen.getPrimaryDisplay()
-    const bounds = display.bounds
+    const bounds = islandBounds(display)
 
     if (!this.islandWindow || this.islandWindow.isDestroyed()) {
       this.lastIslandPos = null
@@ -672,7 +675,7 @@ export class WindowManager {
     const wy = Math.round(rawWy) | 0
     const [ww] = this.islandWindow.getSize()
     const display = screen.getDisplayNearestPoint({ x: Math.round(wx + ww / 2) | 0, y: wy })
-    const topEdge = Math.round(display.bounds.y) | 0
+    const topEdge = Math.round(islandBounds(display).y) | 0
     const FLOAT_PAD = 22
 
     if (!this.islandDocked && wy + FLOAT_PAD <= topEdge + 44) {
@@ -896,6 +899,10 @@ export class WindowManager {
 
   setDesktopLyricsLocked(locked: boolean): boolean {
     this.lyricsLocked = Boolean(locked)
+    const { desktopLyrics } = this.preferences.getSettings()
+    if (desktopLyrics && desktopLyrics.locked !== this.lyricsLocked) {
+      this.preferences.saveSettings({ desktopLyrics: { ...desktopLyrics, locked: this.lyricsLocked } })
+    }
     if (this.lyricsWindow && !this.lyricsWindow.isDestroyed()) {
       this.lyricsWindow.setIgnoreMouseEvents(this.lyricsLocked, { forward: true })
       this.lyricsWindow.webContents.send('lyrics:lock-changed', this.lyricsLocked)
@@ -1047,16 +1054,13 @@ export class WindowManager {
 
   private ensureTray(): void {
     if (this.tray) return
-    const trayIcon =
-      process.platform === 'darwin'
-        ? this.icon.resize({ width: 18, height: 18, quality: 'best' })
-        : this.icon
-    this.tray = new Tray(trayIcon)
+    const mac = process.platform === 'darwin'
+    this.tray = new Tray(mac ? menuBarDisc() : this.icon)
     this.tray.setToolTip('没意头音乐播放器')
-    if (process.platform !== 'darwin') {
+    if (!mac) {
       this.tray.on('click', () => this.showMainWindow())
+      this.tray.on('double-click', () => this.showMainWindow())
     }
-    this.tray.on('double-click', () => this.showMainWindow())
     this.refreshTrayMenu()
   }
 
@@ -1065,7 +1069,8 @@ export class WindowManager {
     const trackLabel = this.lastSnapshot.track
       ? `${this.lastSnapshot.track.title} - ${this.lastSnapshot.track.artist}`
       : '未在播放'
-    const sig = `${trackLabel}|${this.lastSnapshot.isPlaying ? 1 : 0}|${this.isDynamicIslandOpen() ? 1 : 0}`
+    const sig = [trackLabel, this.lastSnapshot.isPlaying, this.isDynamicIslandOpen(),
+      this.isDesktopLyricsOpen(), this.lyricsLocked].join('|')
     if (sig === this.lastTraySig) return
     this.lastTraySig = sig
     const menu = Menu.buildFromTemplate([
@@ -1081,6 +1086,15 @@ export class WindowManager {
       {
         label: this.isDynamicIslandOpen() ? '关闭顶部灵动岛' : '打开顶部灵动岛',
         click: () => this.toggleDynamicIsland()
+      },
+      {
+        label: this.isDesktopLyricsOpen() ? '关闭桌面歌词' : '打开桌面歌词',
+        click: () => this.toggleDesktopLyrics()
+      },
+      {
+        label: '解锁桌面歌词',
+        visible: this.isDesktopLyricsOpen() && this.lyricsLocked,
+        click: () => this.setDesktopLyricsLocked(false)
       },
       { label: '显示主窗口', click: () => this.showMainWindow() },
       { type: 'separator' },

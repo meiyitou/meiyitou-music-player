@@ -578,6 +578,13 @@ export class VinylDatabase {
       },
       hotkeys: {
         ...DEFAULT_APP_SETTINGS.hotkeys,
+        ...(process.platform === 'darwin'
+          ? {
+              playPause: 'Control+Command+P',
+              nextTrack: 'Control+Command+Right',
+              prevTrack: 'Control+Command+Left'
+            }
+          : {}),
         ...(parsed.hotkeys ?? {})
       }
     }

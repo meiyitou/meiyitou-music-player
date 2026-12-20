@@ -84,35 +84,37 @@ export const LaunchSplash: React.FC<LaunchSplashProps> = ({ onEntered }) => {
           <span className="pearl-splash-top-name">MEIYITOU AUDIO</span>
         </div>
 
-        <div className="launch-splash-win-ctrls">
-          <button
-            type="button"
-            className="tb-icon-btn pearl-win-btn"
-            onClick={() => void window.vinylAPI?.minimizeWindow()}
-            title="最小化"
-            aria-label="最小化"
-          >
-            <Minus size={14} />
-          </button>
-          <button
-            type="button"
-            className="tb-icon-btn pearl-win-btn"
-            onClick={() => void window.vinylAPI?.maximizeWindow()}
-            title={isMaximized ? '向下还原' : '最大化'}
-            aria-label={isMaximized ? '向下还原' : '最大化'}
-          >
-            {isMaximized ? <Copy size={12} /> : <Square size={12} />}
-          </button>
-          <button
-            type="button"
-            className="tb-icon-btn pearl-win-btn close"
-            onClick={() => void window.vinylAPI?.closeWindow()}
-            title="关闭"
-            aria-label="关闭"
-          >
-            <X size={14} />
-          </button>
-        </div>
+        {!window.vinylAPI?.isMac && (
+          <div className="launch-splash-win-ctrls">
+            <button
+              type="button"
+              className="tb-icon-btn pearl-win-btn"
+              onClick={() => void window.vinylAPI?.minimizeWindow()}
+              title="最小化"
+              aria-label="最小化"
+            >
+              <Minus size={14} />
+            </button>
+            <button
+              type="button"
+              className="tb-icon-btn pearl-win-btn"
+              onClick={() => void window.vinylAPI?.maximizeWindow()}
+              title={isMaximized ? '向下还原' : '最大化'}
+              aria-label={isMaximized ? '向下还原' : '最大化'}
+            >
+              {isMaximized ? <Copy size={12} /> : <Square size={12} />}
+            </button>
+            <button
+              type="button"
+              className="tb-icon-btn pearl-win-btn close"
+              onClick={() => void window.vinylAPI?.closeWindow()}
+              title="关闭"
+              aria-label="关闭"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Breathing Pastel Pearl Aurora Mesh Backdrop */}

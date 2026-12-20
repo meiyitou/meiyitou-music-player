@@ -40,7 +40,14 @@ const ORDERED_SOURCES: MusicSource[] = [
   'local'
 ]
 
-const QR_SUPPORTED_SOURCES = new Set<OnlineSource>(['qq', 'netease', 'kugou', 'kugou_lite'])
+const QR_SUPPORTED_SOURCES = new Set<OnlineSource>([
+  'qq',
+  'netease',
+  'kugou',
+  'kugou_lite',
+  'qishui',
+  'bodian'
+])
 
 const WEB_LOGIN_COPY: Partial<
   Record<OnlineSource, { badge: string; title: string; subtitle: string; note: string }>
@@ -93,7 +100,7 @@ export const AuthModal: React.FC = () => {
   const [wxSession, setWxSession] = useState<QrLoginSession | null>(null)
   const [statusText, setStatusText] = useState('正在生成二维码...')
   const [qrLoading, setQrLoading] = useState(false)
-  const [fallbackBusy, setFallbackBusy] = useState(false)
+  const [fallbackBusySource, setFallbackBusySource] = useState<OnlineSource | null>(null)
   const [syncing, setSyncing] = useState(false)
   const [expired, setExpired] = useState(false)
   const [loginStage, setLoginStage] = useState<
@@ -406,14 +413,14 @@ export const AuthModal: React.FC = () => {
     if (!isOnline) return
     const target = selectedSource as OnlineSource
     stopPolling()
-    setFallbackBusy(true)
+    setFallbackBusySource(target)
     try {
       const auth = await window.vinylAPI.openWebLoginFallback(target)
       await runLoginCelebration(target, auth?.profile)
     } catch (err) {
       setStatusText(err instanceof Error ? err.message : '官方窗口登录未完成')
     } finally {
-      setFallbackBusy(false)
+      setFallbackBusySource((cur) => (cur === target ? null : cur))
     }
   }
 
@@ -663,8 +670,7 @@ export const AuthModal: React.FC = () => {
                   <button
                     className="source-hub-btn primary"
                     onClick={async () => {
-                      await pickAndAddLocalFolder()
-                      await setActiveSource('local')
+                      if (await pickAndAddLocalFolder()) await setActiveSource('local')
                     }}
                   >
                     <FolderPlus size={14} />
@@ -902,7 +908,7 @@ export const AuthModal: React.FC = () => {
                 <div className="source-hub-profile-avatar-wrap">
                   <div
                     className={`source-hub-profile-avatar source-hub-profile-avatar-fallback is-brand-emblem ${
-                      fallbackBusy ? 'is-pulsing' : ''
+                      fallbackBusySource === selectedSource ? 'is-pulsing' : ''
                     }`}
                     style={{
                       background: meta.badgeBg,
@@ -930,22 +936,30 @@ export const AuthModal: React.FC = () => {
                       `在官方登录窗口完成 ${meta.label} 认证后自动同步个人曲库。`}
                 </div>
                 <p className="source-hub-hint">
-                  {WEB_LOGIN_COPY[selectedSource as OnlineSource]?.note ||
-                    '凭证仅通过 Windows DPAPI 加密留存本机，仅用于同步你的个人曲库与合法播放权限。'}
+                  {window.vinylAPI?.isMac
+                    ? '登录凭证由 macOS 钥匙串保护。系统加密不可用时，仅在本次运行中保留。'
+                    : WEB_LOGIN_COPY[selectedSource as OnlineSource]?.note ||
+                      '凭证仅通过 Windows DPAPI 加密留存本机，仅用于同步你的个人曲库与合法播放权限。'}
                 </p>
 
                 <div className="source-hub-actions">
                   <button
                     className="source-hub-btn primary"
-                    disabled={fallbackBusy}
+                    disabled={fallbackBusySource === selectedSource && selectedSource !== 'apple'}
                     onClick={() => void handleWebFallback()}
                   >
-                    {fallbackBusy ? (
+                    {fallbackBusySource === selectedSource ? (
                       <Loader2 size={14} className="dock-mini-cover spinning" />
                     ) : (
                       <ExternalLink size={14} />
                     )}
-                    <span>{fallbackBusy ? '等待全屏官网登录...' : '全屏打开官网登录'}</span>
+                    <span>
+                      {fallbackBusySource === selectedSource
+                        ? selectedSource === 'apple'
+                          ? '登录中（点击置顶窗口）'
+                          : '等待全屏官网登录...'
+                        : '全屏打开官网登录'}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -1057,11 +1071,11 @@ export const AuthModal: React.FC = () => {
                   </button>
                   <button
                     className="source-hub-btn"
-                    disabled={fallbackBusy}
+                    disabled={fallbackBusySource === 'qq'}
                     onClick={() => void handleWebFallback()}
                   >
                     <ExternalLink size={13} />
-                    <span>{fallbackBusy ? '登录中...' : '全屏官网登录'}</span>
+                    <span>{fallbackBusySource === 'qq' ? '登录中...' : '全屏官网登录'}</span>
                   </button>
                 </div>
               </div>
@@ -1230,14 +1244,18 @@ export const AuthModal: React.FC = () => {
                       <RefreshCw size={13} />
                       <span>刷新二维码</span>
                     </button>
-                    <button
-                      className="source-hub-btn"
-                      disabled={fallbackBusy}
-                      onClick={() => void handleWebFallback()}
-                    >
-                      <ExternalLink size={13} />
-                      <span>{fallbackBusy ? '登录中...' : '全屏官网登录'}</span>
-                    </button>
+                    {selectedSource !== 'bodian' && (
+                      <button
+                        className="source-hub-btn"
+                        disabled={fallbackBusySource === selectedSource}
+                        onClick={() => void handleWebFallback()}
+                      >
+                        <ExternalLink size={13} />
+                        <span>
+                          {fallbackBusySource === selectedSource ? '登录中...' : '全屏官网登录'}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

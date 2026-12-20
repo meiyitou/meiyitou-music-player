@@ -16,6 +16,7 @@ import type {
 } from '../shared/types'
 import { resolveAppleMotionCover, warmAppleMusicToken } from './domain/appleMotionCover'
 import { ensureBilingualLyrics } from './domain/lyricTranslator'
+import type { AppleMusicCompanion } from './providers/appleMusicCompanion'
 import type { AppleBridgeStateEvent, AppleMusicKitBridge } from './providers/appleMusicKitBridge'
 import type { ProviderRegistry } from './providers/registry'
 import type { VinylDatabase } from './storage/database'
@@ -28,11 +29,14 @@ export function registerIpcHandlers(deps: {
   registry: ProviderRegistry
   windowManager: WindowManager
   appleBridge?: AppleMusicKitBridge
+  appleCompanion?: AppleMusicCompanion
 }): void {
-  const { db, cache, registry, windowManager, appleBridge } = deps
+  const { db, cache, registry, windowManager, appleBridge, appleCompanion } = deps
 
   // Pre-warm Apple Music public web JWT in background so the very first album gets ~300ms direct amp-api hits
-  warmAppleMusicToken(cache)
+  if (process.platform !== 'darwin') warmAppleMusicToken(cache)
+  const localOnly = (source?: MusicSource) =>
+    source === 'local' && process.platform === 'darwin' && !db.getSettings().localOnlineLookup
 
   // ---- App Info ----
   ipcMain.handle('app:getVersionInfo', () => ({
@@ -79,9 +83,7 @@ export function registerIpcHandlers(deps: {
     return windowManager.isMiniOpen()
   })
   ipcMain.handle('window:toggleDynamicIsland', () => {
-    const next = windowManager.toggleDynamicIsland()
-    db.saveSettings({ dynamicIslandEnabled: next })
-    return next
+    return windowManager.toggleDynamicIsland()
   })
   ipcMain.handle('window:isDynamicIslandOpen', () => {
     return windowManager.isDynamicIslandOpen()
@@ -145,12 +147,7 @@ export function registerIpcHandlers(deps: {
     return windowManager.isDesktopLyricsOpen()
   })
   ipcMain.handle('window:setDesktopLyricsLocked', (_e, locked: boolean) => {
-    const nextLocked = windowManager.setDesktopLyricsLocked(locked)
-    const cur = db.getSettings()
-    if (cur.desktopLyrics) {
-      db.saveSettings({ desktopLyrics: { ...cur.desktopLyrics, locked: nextLocked } })
-    }
-    return nextLocked
+    return windowManager.setDesktopLyricsLocked(locked)
   })
   ipcMain.handle('window:isDesktopLyricsLocked', () => {
     return windowManager.isDesktopLyricsLocked()
@@ -170,9 +167,7 @@ export function registerIpcHandlers(deps: {
     const res = win
       ? await dialog.showOpenDialog(win, options)
       : await dialog.showOpenDialog(options)
-    if (res.canceled || res.filePaths.length === 0) {
-      return registry.local.getFolders()
-    }
+    if (res.canceled || res.filePaths.length === 0) return null
     for (const folder of res.filePaths) {
       await registry.local.addFolder(folder)
     }
@@ -371,15 +366,25 @@ export function registerIpcHandlers(deps: {
   ipcMain.handle(
     'library:resolveStream',
     async (_e, track: Track, quality: AudioQuality, skipMusicKit = false) => {
-      // 1. For Apple Music: try official MusicKit JS v3 + CastLabs Widevine CDM full-length playback FIRST
-      if (track.source === 'apple' && !skipMusicKit && appleBridge) {
-        const tokens = await registry.apple.getPlaybackTokens()
-        if (tokens) {
+      // 1. For Apple Music: try native Windows Edge WebView2 Companion FIRST (or legacy MusicKit bridge on non-Windows)
+      if (track.source === 'apple' && !skipMusicKit) {
+        if (appleCompanion?.isSupported() && registry.apple.isCompanionLoggedIn()) {
           return {
             url: 'apple-musickit://play',
             actualQuality: 'high' as AudioQuality,
             requestedQuality: quality,
             format: 'aac'
+          }
+        }
+        if (appleBridge) {
+          const tokens = await registry.apple.getPlaybackTokens()
+          if (tokens) {
+            return {
+              url: 'apple-musickit://play',
+              actualQuality: 'high' as AudioQuality,
+              requestedQuality: quality,
+              format: 'aac'
+            }
           }
         }
       }
@@ -393,13 +398,16 @@ export function registerIpcHandlers(deps: {
     }
   )
 
-  // ---- Official Apple MusicKit JS v3 + Widevine Playback Bridge ----
+  // ---- Official Apple Music Native WebView2 Companion / MusicKit Playback Bridge ----
   ipcMain.handle('applePlayback:play', async (_e, track: Track, volume: number) => {
-    if (!appleBridge) return { ok: false, error: 'Apple MusicKit 桥接未就绪' }
-    const tokens = await registry.apple.getPlaybackTokens()
-    if (!tokens) return { ok: false, error: '请先登录 Apple Music 账号' }
     const catalogId = track.extra?.catalogId || (!track.id.startsWith('i.') ? track.id : '')
     const libraryId = track.id.startsWith('i.') ? track.id : ''
+    if (appleCompanion?.isSupported() && registry.apple.isCompanionLoggedIn()) {
+      return appleCompanion.playTrack({ catalogId, libraryId, volume })
+    }
+    if (!appleBridge) return { ok: false, error: 'Apple Music 播放器桥接未就绪' }
+    const tokens = await registry.apple.getPlaybackTokens()
+    if (!tokens) return { ok: false, error: '请先登录 Apple Music 账号' }
     return appleBridge.playTrack({
       developerToken: tokens.developerToken,
       musicUserToken: tokens.musicUserToken,
@@ -409,11 +417,31 @@ export function registerIpcHandlers(deps: {
       volume
     })
   })
-  ipcMain.handle('applePlayback:resume', () => appleBridge?.resume())
-  ipcMain.handle('applePlayback:pause', () => appleBridge?.pause())
-  ipcMain.handle('applePlayback:seek', (_e, sec: number) => appleBridge?.seek(sec))
-  ipcMain.handle('applePlayback:setVolume', (_e, vol: number) => appleBridge?.setVolume(vol))
-  ipcMain.handle('applePlayback:stop', () => appleBridge?.stop())
+  ipcMain.handle('applePlayback:resume', () =>
+    appleCompanion?.isSupported() && registry.apple.isCompanionLoggedIn()
+      ? appleCompanion.resume()
+      : appleBridge?.resume()
+  )
+  ipcMain.handle('applePlayback:pause', () =>
+    appleCompanion?.isSupported() && registry.apple.isCompanionLoggedIn()
+      ? appleCompanion.pause()
+      : appleBridge?.pause()
+  )
+  ipcMain.handle('applePlayback:seek', (_e, sec: number) =>
+    appleCompanion?.isSupported() && registry.apple.isCompanionLoggedIn()
+      ? appleCompanion.seek(sec)
+      : appleBridge?.seek(sec)
+  )
+  ipcMain.handle('applePlayback:setVolume', (_e, vol: number) =>
+    appleCompanion?.isSupported() && registry.apple.isCompanionLoggedIn()
+      ? appleCompanion.setVolume(vol)
+      : appleBridge?.setVolume(vol)
+  )
+  ipcMain.handle('applePlayback:stop', () =>
+    appleCompanion?.isSupported() && registry.apple.isCompanionLoggedIn()
+      ? appleCompanion.stop()
+      : appleBridge?.stop()
+  )
   ipcMain.on('applePlayback:bridgeState', (_e, payload: AppleBridgeStateEvent) => {
     const mainWin = windowManager.getMainWindow()
     if (mainWin && !mainWin.isDestroyed()) {
@@ -453,7 +481,7 @@ export function registerIpcHandlers(deps: {
         }
       }
     }
-    return ensureBilingualLyrics(track, base, cache, Boolean(fastCacheOnly))
+    return ensureBilingualLyrics(track, base, cache, Boolean(fastCacheOnly) || localOnly(track.source))
   })
   ipcMain.handle('library:recordPlay', (_e, source: MusicSource, trackId: string) => {
     return db.incrementPlayCount(source, trackId)
@@ -540,6 +568,7 @@ export function registerIpcHandlers(deps: {
         coverUrl?: string
       }
     ) => {
+      if (localOnly(albumHint?.source)) return null
       return resolveAppleMotionCover(albumTitle, artist, cache, albumHint)
     }
   )

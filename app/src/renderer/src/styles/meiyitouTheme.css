@@ -148,6 +148,11 @@
   -webkit-app-region: no-drag;
 }
 
+body.macos .pearl-splash-top-brand,
+body.macos .titlebar-brand-pill {
+  margin-left: 72px;
+}
+
 .pearl-splash-top-avatar {
   width: 24px;
   height: 24px;
