@@ -621,14 +621,22 @@ export class QishuiProvider implements OnlineMusicProvider {
       url: 'https://music.douyin.com/',
       cookieDomains: ['qishui.com', '.qishui.com', 'douyin.com', '.douyin.com'],
       isAuthenticated: (map) =>
-        Boolean(map.get('sessionid') || map.get('sessionid_ss') || map.get('sid_tt')),
+        Boolean(
+          map.get('sessionid') ||
+            map.get('sessionid_ss') ||
+            map.get('sid_tt') ||
+            map.get('sid_guard')
+        ),
       parent: this.ctx.getMainWindow()
     })
 
+    const sidGuardRaw = captured.cookieMap.get('sid_guard') || ''
+    const sidFromGuard = sidGuardRaw ? decodeURIComponent(sidGuardRaw).split('|')[0]?.trim() || '' : ''
     const sessionid =
       captured.cookieMap.get('sessionid') ||
       captured.cookieMap.get('sessionid_ss') ||
       captured.cookieMap.get('sid_tt') ||
+      sidFromGuard ||
       ''
     const cookieHeader = mergeCookieHeaders(
       captured.cookieHeader,
