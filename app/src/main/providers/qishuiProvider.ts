@@ -446,6 +446,33 @@ export class QishuiProvider implements OnlineMusicProvider {
     }
   }
 
+  private async followRedirectCookies(startUrl: string, seedCookie: string): Promise<string> {
+    let cookie = seedCookie
+    let url = startUrl
+    for (let hop = 0; hop < 5 && url; hop++) {
+      try {
+        const res = await fetch(url, {
+          method: 'GET',
+          redirect: 'manual',
+          headers: {
+            ...this.webHeaders(cookie),
+            Referer: 'https://www.qishui.com/'
+          }
+        })
+        const hopCookies = getSetCookies(res.headers)
+        if (hopCookies.length > 0) {
+          cookie = mergeCookieHeaders(cookie, cookieHeaderFromSetCookies(hopCookies))
+        }
+        const loc = res.headers.get('location')
+        if (!loc || res.status < 300 || res.status >= 400) break
+        url = new URL(loc, url).toString()
+      } catch {
+        break
+      }
+    }
+    return cookie
+  }
+
   async pollQrLogin(sessionId: string): Promise<QrPollResult> {
     const query = new URLSearchParams({
       passport_jssdk_version: PASSPORT_FIXED.passport_jssdk_version,
@@ -463,47 +490,93 @@ export class QishuiProvider implements OnlineMusicProvider {
       next: PASSPORT_FIXED.next
     })
     const initCookie = this.qrCookieHeaders.get(sessionId) ?? ''
+    const csrfMatch = initCookie.match(/(?:^|;\s*)passport_csrf_token=([^;]+)/i)
+    const csrfToken = csrfMatch?.[1]?.trim() || ''
+
     const res = await fetch(`${QISHUI_PC_HOST}/passport/web/check_qrconnect/?${query.toString()}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
+        Origin: 'https://www.qishui.com',
+        Referer: 'https://www.qishui.com/',
+        ...(csrfToken ? { 'x-tt-passport-csrf-token': csrfToken } : {}),
         ...this.webHeaders(initCookie)
       },
       body: form.toString()
     })
 
     if (!res.ok) {
-      return { status: 'error', message: `汽水扫码状态检查失败 (HTTP ${res.status})` }
+      return { status: 'error', message: `汽水扫码状态检查失败 (HTTP ${res.status})，可改用「全屏官网登录」` }
+    }
+
+    const respSetCookies = getSetCookies(res.headers)
+    const respCookieHeader = cookieHeaderFromSetCookies(respSetCookies)
+    if (respCookieHeader) {
+      this.qrCookieHeaders.set(sessionId, mergeCookieHeaders(initCookie, respCookieHeader))
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const json = (await res.json()) as any
     const data = json?.data ?? json ?? {}
+    const errCode = Number(data.error_code ?? 0)
     const statusRaw = String(data.status ?? '').toLowerCase()
+
+    if (errCode !== 0 && !['new', 'waiting', 'scanned', 'confirmed', '1', '2', '3'].includes(statusRaw)) {
+      this.qrCookieHeaders.delete(sessionId)
+      const desc = String(data.description || '').trim()
+      return {
+        status: 'error',
+        message: desc
+          ? `汽水验证提示：${desc}（建议点「全屏官网登录」）`
+          : `汽水扫码校验失败 (code ${errCode})，请点击「全屏官网登录」`
+      }
+    }
 
     if (statusRaw === '1' || statusRaw === 'new' || statusRaw === 'waiting') {
       return { status: 'waiting', message: '等待手机端扫码...' }
     }
     if (statusRaw === '2' || statusRaw === 'scanned') {
-      return { status: 'scanned', message: '已扫码，请在手机端确认登录' }
+      return { status: 'scanned', message: '已扫码，请在抖音 / 汽水 App 中点击「确认登录」' }
     }
-    if (statusRaw === '4' || statusRaw === '5' || statusRaw === 'expired' || statusRaw === 'refused') {
+    if (
+      statusRaw === '4' ||
+      statusRaw === '5' ||
+      statusRaw === 'expired' ||
+      statusRaw === 'refused' ||
+      statusRaw === 'canceled' ||
+      statusRaw === 'cancelled'
+    ) {
       this.qrCookieHeaders.delete(sessionId)
-      return { status: 'expired', message: '二维码已过期，请点击刷新' }
+      return { status: 'expired', message: '二维码已过期或已取消，请点击刷新重试' }
     }
-    if (statusRaw === '3' || statusRaw === 'confirmed') {
-      const setCookies = getSetCookies(res.headers)
-      const respCookieHeader = cookieHeaderFromSetCookies(setCookies)
-      const sessionid = extractSessionId(setCookies)
-      const mergedCookie = mergeCookieHeaders(
-        initCookie,
-        respCookieHeader,
-        sessionid ? `sessionid=${sessionid}` : ''
+    if (statusRaw === '3' || statusRaw === 'confirmed' || statusRaw === 'success') {
+      let mergedCookie = mergeCookieHeaders(
+        this.qrCookieHeaders.get(sessionId) ?? initCookie,
+        respCookieHeader
       )
+      let sessionid = extractSessionId(respSetCookies)
+
+      // ByteDance Passport frequently issues sessionid only after following data.redirect_url
+      const redirectUrl = String(data.redirect_url ?? '').trim()
+      if ((!sessionid || !/(?:^|;\s*)(?:sessionid|sessionid_ss|sid_tt)=/i.test(mergedCookie)) && redirectUrl) {
+        mergedCookie = await this.followRedirectCookies(redirectUrl, mergedCookie)
+      }
+
+      if (!sessionid) {
+        const m = mergedCookie.match(/(?:^|;\s*)(?:sessionid|sessionid_ss|sid_tt)=([^;\s]+)/i)
+        if (m?.[1]) sessionid = m[1]
+      }
+      if (sessionid) {
+        mergedCookie = mergeCookieHeaders(mergedCookie, `sessionid=${sessionid}`)
+      }
       this.qrCookieHeaders.delete(sessionId)
 
-      if (!mergedCookie) {
-        return { status: 'error', message: '未获取到登录会话，请重试或改用全屏官网登录' }
+      const hasSession = /(?:^|;\s*)(?:sessionid|sessionid_ss|sid_tt)=/i.test(mergedCookie)
+      if (!hasSession) {
+        return {
+          status: 'error',
+          message: '手机已确认，但汽水安全校验需在网页完成，请点击「全屏官网登录」'
+        }
       }
 
       const profile: AuthUserProfile =
@@ -523,6 +596,13 @@ export class QishuiProvider implements OnlineMusicProvider {
       })
       this.ctx.emitLibraryChanged('qishui')
       return { status: 'confirmed', message: '汽水音乐登录成功', profile }
+    }
+
+    if (statusRaw) {
+      return {
+        status: 'error',
+        message: `汽水登录返回状态「${statusRaw}」，请刷新重试或改用「全屏官网登录」`
+      }
     }
 
     return { status: 'waiting', message: '等待手机端扫码...' }

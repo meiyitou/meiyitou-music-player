@@ -1162,11 +1162,13 @@ export const AuthModal: React.FC = () => {
                       ? '扫码成功！请在手机上确认。'
                       : loginStage === 'connecting'
                         ? '正在连接账号...'
-                        : `使用 ${meta.label} App 扫一扫`}
+                        : selectedSource === 'qishui'
+                          ? '使用 抖音 / 汽水音乐 App 扫一扫'
+                          : `使用 ${meta.label} App 扫一扫`}
                   </div>
                   <div className="source-hub-submeta">
                     {loginStage === 'scanned'
-                      ? '请在手机端点击「确认登录」以同步你的云端曲库'
+                      ? statusText || '请在手机端点击「确认登录」以同步你的云端曲库'
                       : loginStage === 'connecting'
                         ? '正在验证登录态并准备同步歌单与专辑...'
                         : statusText}
@@ -1235,14 +1237,14 @@ export const AuthModal: React.FC = () => {
                   </span>
                 </div>
 
-                {loginStage === 'waiting' && (
+                {(loginStage === 'waiting' || loginStage === 'scanned') && (
                   <div className="source-hub-actions">
                     <button
                       className="source-hub-btn primary"
                       onClick={() => void initQr(selectedSource as OnlineSource)}
                     >
                       <RefreshCw size={13} />
-                      <span>刷新二维码</span>
+                      <span>{loginStage === 'scanned' ? '重新扫码' : '刷新二维码'}</span>
                     </button>
                     {selectedSource !== 'bodian' && (
                       <button
