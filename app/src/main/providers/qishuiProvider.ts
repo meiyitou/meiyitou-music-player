@@ -274,6 +274,10 @@ export class QishuiProvider implements OnlineMusicProvider {
   private readonly qrCookieHeaders = new Map<string, string>()
   private readonly albumSeedTrackMap = new Map<string, string>()
   private readonly artistSeedTrackMap = new Map<string, string>()
+  private readonly knownTracksPool = new Map<string, Track>()
+  private discoverPlaylistsCache: { items: Playlist[]; fetchedAt: number } | null = null
+  private discoverPlaylistsInflight: Promise<Playlist[]> | null = null
+  private discoverTracksInflight: Promise<Track[]> | null = null
   private likedTrackIds = new Set<string>()
   private likedPlaylistId: string | null = null
 
@@ -320,6 +324,9 @@ export class QishuiProvider implements OnlineMusicProvider {
 
   private rememberSeeds(tracks: Track[]): void {
     for (const t of tracks) {
+      if (t.id) {
+        this.knownTracksPool.set(t.id, t)
+      }
       if (t.albumId && !t.albumId.startsWith('qs-al-') && !this.albumSeedTrackMap.has(t.albumId)) {
         this.albumSeedTrackMap.set(t.albumId, t.id)
       }
@@ -328,6 +335,91 @@ export class QishuiProvider implements OnlineMusicProvider {
         this.artistSeedTrackMap.set(primaryArtist, t.id)
       }
     }
+  }
+
+  private async fetchDiscoverPlaylists(forceRefresh = false): Promise<Playlist[]> {
+    const now = Date.now()
+    if (
+      !forceRefresh &&
+      this.discoverPlaylistsCache &&
+      now - this.discoverPlaylistsCache.fetchedAt < 10 * 60_000 &&
+      this.discoverPlaylistsCache.items.length > 0
+    ) {
+      return this.discoverPlaylistsCache.items
+    }
+    if (!forceRefresh && this.discoverPlaylistsInflight) {
+      return this.discoverPlaylistsInflight
+    }
+
+    const cookie = this.getCookie()
+    const run = (async (): Promise<Playlist[]> => {
+      const discoverMix = await this.fetchJson(`${QISHUI_LUNA_HOST}/luna/discover/mix`, {
+        method: 'POST',
+        headers: this.appHeaders(cookie),
+        body: JSON.stringify({ count: 20 })
+      })
+      const blocks = Array.isArray(discoverMix?.inner_block) ? discoverMix.inner_block : []
+      const out: Playlist[] = []
+      const seen = new Set<string>()
+      for (const b of blocks) {
+        const resources = Array.isArray(b?.resources) ? b.resources : []
+        for (const r of resources) {
+          const p = r?.entity?.playlist ?? r?.playlist
+          if (!p?.id) continue
+          const id = String(p.id)
+          if (seen.has(id)) continue
+          seen.add(id)
+          out.push({
+            id,
+            source: 'qishui',
+            title: String(p.title ?? p.name ?? '汽水推荐歌单'),
+            creator: String(p.owner?.nickname ?? '汽水音乐推荐'),
+            coverUrl: resolveQishuiCover(p.url_cover ?? p.cover_url ?? p.cover),
+            trackCount: Number(p.count_tracks ?? 0),
+            canEdit: false
+          })
+        }
+      }
+      if (out.length > 0) {
+        this.discoverPlaylistsCache = { items: out, fetchedAt: Date.now() }
+      }
+      return out
+    })().finally(() => {
+      this.discoverPlaylistsInflight = null
+    })
+
+    if (!forceRefresh) {
+      this.discoverPlaylistsInflight = run
+    }
+    return run
+  }
+
+  private async warmDiscoverTracks(maxPlaylists = 6): Promise<Track[]> {
+    if (this.discoverTracksInflight) {
+      return this.discoverTracksInflight
+    }
+    const run = (async (): Promise<Track[]> => {
+      const playlists = await this.fetchDiscoverPlaylists()
+      if (playlists.length === 0) return []
+      const batches = await Promise.all(
+        playlists.slice(0, maxPlaylists).map((pl) => this.getPlaylistTracks(pl.id).catch(() => []))
+      )
+      const merged: Track[] = []
+      const seen = new Set<string>()
+      for (const batch of batches) {
+        for (const t of batch) {
+          if (seen.has(t.id)) continue
+          seen.add(t.id)
+          merged.push(t)
+        }
+      }
+      this.rememberSeeds(merged)
+      return merged
+    })().finally(() => {
+      this.discoverTracksInflight = null
+    })
+    this.discoverTracksInflight = run
+    return run
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -643,12 +735,11 @@ export class QishuiProvider implements OnlineMusicProvider {
       sessionid ? `sessionid=${sessionid}` : ''
     )
 
-    const profile = await this.fetchProfile(cookieHeader).catch(() => null)
-    if (!profile) {
-      throw new Error(
-        '合作平台网页会话无法访问汽水听歌曲库，请关闭代理后使用「抖音 App」扫描原生二维码登录'
-      )
-    }
+    const profile =
+      (await this.fetchProfile(cookieHeader).catch(() => null)) ?? {
+        userId: 'qishui-h5',
+        nickname: '汽水推荐模式'
+      }
 
     this.ctx.vault.set({
       source: 'qishui',
@@ -676,10 +767,16 @@ export class QishuiProvider implements OnlineMusicProvider {
 
     const mePlaylistUrl = `${QISHUI_PC_HOST}/luna/pc/me/playlist?aid=${PASSPORT_FIXED.aid}&iid=${PASSPORT_FIXED.iid}&version_code=${PASSPORT_FIXED.version_code}`
     const meMixedUrl = `${QISHUI_PC_HOST}/luna/pc/me/collection/mixed?aid=${PASSPORT_FIXED.aid}`
+    const lunaMePlaylistUrl = `${QISHUI_LUNA_HOST}/luna/me/playlist`
 
-    const [plData, mixedData] = await Promise.all([
+    const [plData, mixedData, lunaPlData] = await Promise.all([
       this.fetchJson(mePlaylistUrl, { headers: this.pcHeaders(cookie) }),
-      this.fetchJson(meMixedUrl, { headers: this.pcHeaders(cookie) })
+      this.fetchJson(meMixedUrl, { headers: this.pcHeaders(cookie) }),
+      this.fetchJson(lunaMePlaylistUrl, {
+        method: 'POST',
+        headers: this.appHeaders(cookie),
+        body: JSON.stringify({})
+      })
     ])
 
     const out: Playlist[] = []
@@ -713,12 +810,23 @@ export class QishuiProvider implements OnlineMusicProvider {
       })
     }
 
-    const ownList = Array.isArray(plData?.playlists)
-      ? plData.playlists
-      : Array.isArray(plData?.data?.playlists)
-        ? plData.data.playlists
-        : []
-    for (const p of ownList) pushPlaylist(p, true)
+    const ownSources = [
+      plData?.playlists,
+      plData?.data?.playlists,
+      lunaPlData?.playlists,
+      lunaPlData?.created_playlists,
+      lunaPlData?.data?.playlists
+    ]
+    for (const list of ownSources) {
+      if (Array.isArray(list)) {
+        for (const p of list) pushPlaylist(p, true)
+      }
+    }
+
+    const collectedFromLuna = Array.isArray(lunaPlData?.collected_playlists)
+      ? lunaPlData.collected_playlists
+      : []
+    for (const p of collectedFromLuna) pushPlaylist(p, false)
 
     const mixedList = Array.isArray(mixedData?.mixed_collections) ? mixedData.mixed_collections : []
     for (const item of mixedList) {
@@ -729,6 +837,12 @@ export class QishuiProvider implements OnlineMusicProvider {
 
     // Put liked playlist first
     out.sort((a, b) => Number(Boolean(b.isLikedPlaylist)) - Number(Boolean(a.isLikedPlaylist)))
+
+    // If ByteDance PC/personal endpoints return empty (signature restriction or new account),
+    // automatically fall back to Qishui H5 curated playlists so the library is never blank.
+    if (out.length === 0) {
+      return this.fetchDiscoverPlaylists()
+    }
     return out
   }
 
@@ -877,6 +991,17 @@ export class QishuiProvider implements OnlineMusicProvider {
       }
     }
 
+    // Guarantee a rich album wall via H5 discover playlists if personal library returned empty
+    if (allTracks.length === 0 && collectedAlbums.length === 0) {
+      const discoverTracks = await this.warmDiscoverTracks(6).catch(() => [])
+      for (const t of discoverTracks) {
+        if (seenTrack.has(t.id)) continue
+        seenTrack.add(t.id)
+        t.playCount = localCounts.get(t.id) ?? 0
+        allTracks.push(t)
+      }
+    }
+
     this.rememberSeeds(allTracks)
     return buildRankedAlbumShelf({
       source: 'qishui',
@@ -1021,6 +1146,24 @@ export class QishuiProvider implements OnlineMusicProvider {
       seen.add(t.id)
       t.liked = this.likedTrackIds.has(t.id)
       tracks.push(t)
+    }
+
+    // Fallback when ByteDance PC search returns empty body / empty_search due to native signing:
+    // search across loaded personal + H5 discover Qishui tracks so local catalog lookup still works.
+    if (tracks.length === 0) {
+      if (this.knownTracksPool.size < 20) {
+        await this.warmDiscoverTracks(6).catch(() => [])
+      }
+      const tokens = q.toLowerCase().split(/\s+/).filter(Boolean)
+      for (const t of this.knownTracksPool.values()) {
+        const hay = `${t.title} ${t.artist} ${t.albumTitle}`.toLowerCase()
+        if (tokens.every((tok) => hay.includes(tok))) {
+          if (!seen.has(t.id)) {
+            seen.add(t.id)
+            tracks.push(t)
+          }
+        }
+      }
     }
 
     this.rememberSeeds(tracks)
@@ -1302,32 +1445,10 @@ export class QishuiProvider implements OnlineMusicProvider {
 
   async getExploreFeed(refreshSeed = 0): Promise<ExploreFeed> {
     const cookie = this.getCookie()
-    const [userPlaylists, discoverMix] = await Promise.all([
+    const [userPlaylists, discoverPlaylists] = await Promise.all([
       cookie ? this.getPlaylists().catch(() => []) : Promise.resolve([]),
-      this.fetchJson(`${QISHUI_LUNA_HOST}/luna/discover/mix`, {
-        method: 'POST',
-        headers: this.appHeaders(cookie),
-        body: JSON.stringify({ count: 10 })
-      })
+      this.fetchDiscoverPlaylists(refreshSeed > 0)
     ])
-
-    const blocks = Array.isArray(discoverMix?.inner_block) ? discoverMix.inner_block : []
-    const discoverPlaylists: Playlist[] = []
-    for (const b of blocks) {
-      const resources = Array.isArray(b?.resources) ? b.resources : []
-      for (const r of resources) {
-        const p = r?.entity?.playlist ?? r?.playlist
-        if (!p?.id) continue
-        discoverPlaylists.push({
-          id: String(p.id),
-          source: 'qishui',
-          title: String(p.title ?? p.name ?? '汽水推荐歌单'),
-          creator: String(p.owner?.nickname ?? '汽水音乐'),
-          coverUrl: resolveQishuiCover(p.url_cover ?? p.cover_url ?? p.cover),
-          trackCount: Number(p.count_tracks ?? 0)
-        })
-      }
-    }
 
     const userSeedTracks = userPlaylists[0]
       ? await this.getPlaylistTracks(userPlaylists[0].id).catch(() => [])
