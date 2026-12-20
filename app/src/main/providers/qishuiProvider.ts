@@ -409,7 +409,11 @@ export class QishuiProvider implements OnlineMusicProvider {
     })
     const res = await fetch(`${QISHUI_PC_HOST}/passport/web/get_qrcode/?${params.toString()}`, {
       method: 'GET',
-      headers: this.webHeaders('')
+      headers: {
+        Origin: 'https://www.qishui.com',
+        Referer: 'https://www.qishui.com/',
+        ...this.webHeaders('')
+      }
     })
     if (!res.ok) {
       throw new Error(`获取汽水音乐登录二维码失败 (HTTP ${res.status})`)
@@ -479,7 +483,7 @@ export class QishuiProvider implements OnlineMusicProvider {
       passport_jssdk_type: PASSPORT_FIXED.passport_jssdk_type,
       is_from_ttaccountsdk: PASSPORT_FIXED.is_from_ttaccountsdk,
       aid: PASSPORT_FIXED.aid,
-      iid: PASSPORT_FIXED.iid
+      iid: this.installId
     })
     const form = new URLSearchParams({
       need_logo: PASSPORT_FIXED.need_logo,
@@ -611,9 +615,10 @@ export class QishuiProvider implements OnlineMusicProvider {
   async openWebLoginFallback(): Promise<AuthStatus> {
     const captured = await openWebLoginWindow({
       source: 'qishui',
-      title: '登录 汽水音乐',
-      // Use real listener web site instead of B2B partner portal music.douyin.com
-      url: 'https://www.qishui.com/',
+      title: '登录 汽水音乐（支持抖音扫码 / 手机号验证码登录）',
+      // www.qishui.com is only an App download landing page with no login button;
+      // music.douyin.com provides the real ByteDance Passport login (QR + SMS) sharing sessionid/sid_tt
+      url: 'https://music.douyin.com/',
       cookieDomains: ['qishui.com', '.qishui.com', 'douyin.com', '.douyin.com'],
       isAuthenticated: (map) =>
         Boolean(map.get('sessionid') || map.get('sessionid_ss') || map.get('sid_tt')),
