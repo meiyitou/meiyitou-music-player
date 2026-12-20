@@ -908,6 +908,22 @@ body.macos .titlebar-brand-pill {
   background: linear-gradient(90deg, #60a5fa, #818cf8) !important;
 }
 
+/* Light-mode legibility for empty/onboarding cards (overrides inline rgba(255,255,255,0.62)) */
+:root[data-theme='light'] .onboarding-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.86) 0%, rgba(244, 247, 255, 0.78) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.96) !important;
+  box-shadow: 0 20px 48px rgba(48, 68, 128, 0.12) !important;
+}
+
+:root[data-theme='light'] .onboarding-card h2,
+:root[data-theme='light'] .onboarding-card h3 {
+  color: #111728 !important;
+}
+
+:root[data-theme='light'] .onboarding-card p {
+  color: rgba(24, 34, 62, 0.68) !important;
+}
+
 /* Settings Drawer Brand Avatar & Pearl Polish */
 .settings-brand-avatar {
   width: 46px;

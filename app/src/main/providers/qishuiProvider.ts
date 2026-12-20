@@ -49,7 +49,7 @@ const PASSPORT_FIXED = {
   next: 'https://api.qishui.com',
   need_logo: 'false',
   need_short_url: 'false',
-  is_frontier: 'true',
+  is_frontier: 'false',
   is_new_login: '1',
   iid: '27960026095955',
   version_code: '30020100'
@@ -643,11 +643,12 @@ export class QishuiProvider implements OnlineMusicProvider {
       sessionid ? `sessionid=${sessionid}` : ''
     )
 
-    const profile: AuthUserProfile =
-      (await this.fetchProfile(cookieHeader).catch(() => null)) ?? {
-        userId: captured.cookieMap.get('uid_tt') || 'qishui',
-        nickname: '汽水音乐用户'
-      }
+    const profile = await this.fetchProfile(cookieHeader).catch(() => null)
+    if (!profile) {
+      throw new Error(
+        '合作平台网页会话无法访问汽水听歌曲库，请关闭代理后使用「抖音 App」扫描原生二维码登录'
+      )
+    }
 
     this.ctx.vault.set({
       source: 'qishui',
